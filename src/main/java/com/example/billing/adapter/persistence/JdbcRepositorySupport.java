@@ -1,5 +1,6 @@
 package com.example.billing.adapter.persistence;
 
+import com.example.billing.domain.Money;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -22,6 +23,9 @@ final class JdbcRepositorySupport {
     @FunctionalInterface
     interface RowReader<T> {
         T read(ResultSet rs) throws SQLException;
+    }
+
+    record RowTimestamps(Instant createdAt, Instant updatedAt) {
     }
 
     private JdbcRepositorySupport() {
@@ -69,5 +73,13 @@ final class JdbcRepositorySupport {
     static Instant readInstant(ResultSet rs, String column) throws SQLException {
         OffsetDateTime raw = rs.getObject(column, OffsetDateTime.class);
         return raw == null ? null : raw.toInstant();
+    }
+
+    static Money readMoney(ResultSet rs, String column) throws SQLException {
+        return Money.ofDecimal(rs.getBigDecimal(column));
+    }
+
+    static RowTimestamps readTimestamps(ResultSet rs) throws SQLException {
+        return new RowTimestamps(readInstant(rs, "created_at"), readInstant(rs, "updated_at"));
     }
 }

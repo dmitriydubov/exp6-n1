@@ -1,0 +1,5 @@
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:18 # ТЗ требует полный список платежей счёта без пагинации; число платежей на один счёт ограничено единицами попыток оплаты
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:20 # сигнатура порта принимает параметр limit; JDBC-реализация ограничивает выборку LIMIT :limit (100 за прогон)
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:15 # ТЗ требует полный список возвратов платежа без пагинации; число частичных возвратов на один платёж невелико
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:17 # сигнатура порта принимает параметр limit; JDBC-реализация ограничивает выборку LIMIT :limit (100 за прогон)
+risk-volume src/main/java/com/example/billing/application/OutboxEventRepository.java:11 # сигнатура порта принимает параметр limit; JDBC-реализация ограничивает партию LIMIT :limit (100 за прогон)

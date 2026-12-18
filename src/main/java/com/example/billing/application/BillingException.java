@@ -7,6 +7,7 @@ public final class BillingException extends RuntimeException {
 
     public enum Kind {
         INVALID,
+        UNAUTHORIZED,
         NOT_FOUND,
         CONFLICT,
         UNPROCESSABLE
@@ -33,6 +34,10 @@ public final class BillingException extends RuntimeException {
 
     public static BillingException notFound(String detail) {
         return new BillingException(Kind.NOT_FOUND, "NOT_FOUND", detail, null);
+    }
+
+    public static BillingException unauthorized(String code, String detail) {
+        return new BillingException(Kind.UNAUTHORIZED, code, detail, null);
     }
 
     public static BillingException conflict(String code, String detail) {
