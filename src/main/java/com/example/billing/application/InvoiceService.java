@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -25,6 +26,7 @@ public class InvoiceService {
     private static final String ENTITY_SUBSCRIPTION = "SUBSCRIPTION";
 
     private final InvoiceRepository invoices;
+    private final PaymentRepository payments;
     private final SubscriptionRepository subscriptions;
     private final AccountService accounts;
     private final PlanService plans;
@@ -35,6 +37,7 @@ public class InvoiceService {
 
     public InvoiceService(
             InvoiceRepository invoices,
+            PaymentRepository payments,
             SubscriptionRepository subscriptions,
             AccountService accounts,
             PlanService plans,
@@ -44,6 +47,7 @@ public class InvoiceService {
             Clock clock
     ) {
         this.invoices = invoices;
+        this.payments = payments;
         this.subscriptions = subscriptions;
         this.accounts = accounts;
         this.plans = plans;
@@ -72,8 +76,7 @@ public class InvoiceService {
     }
 
     public Invoice getById(String rawId) {
-        String id = InputValidator.requireKey(rawId, "invoiceId");
-        return invoices.findById(id).orElseThrow(() -> BillingException.notFound(id));
+        return requireFound(rawId, "invoiceId", invoices::findById);
     }
 
     public List<Invoice> listByAccount(String rawAccountId) {
@@ -101,8 +104,7 @@ public class InvoiceService {
     }
 
     private Subscription loadActiveForClose(String rawSubscriptionId) {
-        String id = InputValidator.requireKey(rawSubscriptionId, "subscriptionId");
-        Subscription current = subscriptions.findById(id).orElseThrow(() -> BillingException.notFound(id));
+        Subscription current = requireFound(rawSubscriptionId, "subscriptionId", subscriptions::findById);
         if (current.status() != SubscriptionStatus.ACTIVE) {
             throw BillingException.unprocessable("SUBSCRIPTION_NOT_ACTIVE", current.status().name());
         }
@@ -125,10 +127,22 @@ public class InvoiceService {
     }
 
     private Invoice requireOpenInvoice(String rawInvoiceId) {
-        Invoice current = getById(rawInvoiceId);
+        Invoice current = requireFound(rawInvoiceId, "invoiceId", invoices::findByIdForUpdate);
         if (current.status() != InvoiceStatus.OPEN) {
             throw BillingException.unprocessable("INVOICE_NOT_OPEN", current.status().name());
         }
+        rejectIfPaymentPending(current.id());
         return current;
+    }
+
+    private static <T> T requireFound(String rawId, String field, Function<String, Optional<T>> loader) {
+        String id = InputValidator.requireKey(rawId, field);
+        return loader.apply(id).orElseThrow(() -> BillingException.notFound(id));
+    }
+
+    private void rejectIfPaymentPending(String invoiceId) {
+        payments.findPendingByInvoiceId(invoiceId).ifPresent(pending -> {
+            throw BillingException.conflict("PAYMENT_IN_PROGRESS", pending.id());
+        });
     }
 }
