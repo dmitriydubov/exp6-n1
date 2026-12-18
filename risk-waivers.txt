@@ -1,0 +1,5 @@
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:findByInvoiceId # ТЗ требует полный список платежей счёта без пагинации; число платежей на счёт ограничено единицами попыток до оплаты
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:findByPaymentId # ТЗ требует полный список возвратов платежа без пагинации; суммарный возврат ограничен суммой платежа
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:findStuckPending # Реализация JdbcPaymentRepository ограничивает выборку LIMIT :limit (BATCH_LIMIT = 100 в ReconciliationService)
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:findStuckPending # Реализация JdbcRefundRepository ограничивает выборку LIMIT :limit (BATCH_LIMIT = 100 в ReconciliationService)
+risk-volume src/main/java/com/example/billing/application/OutboxEventRepository.java:findUnpublished # Реализация JdbcOutboxEventRepository ограничивает выборку LIMIT :limit (BATCH_LIMIT = 100 в OutboxService)

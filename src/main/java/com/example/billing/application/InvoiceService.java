@@ -25,6 +25,7 @@ public class InvoiceService {
     private static final String ENTITY_SUBSCRIPTION = "SUBSCRIPTION";
 
     private final InvoiceRepository invoices;
+    private final PaymentRepository payments;
     private final SubscriptionRepository subscriptions;
     private final AccountService accounts;
     private final PlanService plans;
@@ -35,6 +36,7 @@ public class InvoiceService {
 
     public InvoiceService(
             InvoiceRepository invoices,
+            PaymentRepository payments,
             SubscriptionRepository subscriptions,
             AccountService accounts,
             PlanService plans,
@@ -44,6 +46,7 @@ public class InvoiceService {
             Clock clock
     ) {
         this.invoices = invoices;
+        this.payments = payments;
         this.subscriptions = subscriptions;
         this.accounts = accounts;
         this.plans = plans;
@@ -86,7 +89,7 @@ public class InvoiceService {
         Invoice current = requireOpenInvoice(rawInvoiceId);
         Instant now = clock.instant();
         Invoice paid = InvoiceCalculator.markPaid(current, now);
-        invoices.updateStatus(paid.id(), InvoiceStatus.PAID, now);
+        updateInvoiceStatusOrConflict(paid.id(), InvoiceStatus.PAID, now);
         audit.append(ENTITY_INVOICE, paid.id(), "INVOICE_PAID", "total=" + paid.total());
         return paid;
     }
@@ -95,7 +98,7 @@ public class InvoiceService {
     public Invoice voidInvoice(String rawInvoiceId) {
         Invoice current = requireOpenInvoice(rawInvoiceId);
         Invoice voided = InvoiceCalculator.markVoid(current);
-        invoices.updateStatus(voided.id(), InvoiceStatus.VOID, null);
+        updateInvoiceStatusOrConflict(voided.id(), InvoiceStatus.VOID, null);
         audit.append(ENTITY_INVOICE, voided.id(), "INVOICE_VOIDED", "total=" + voided.total());
         return voided;
     }
@@ -125,10 +128,15 @@ public class InvoiceService {
     }
 
     private Invoice requireOpenInvoice(String rawInvoiceId) {
-        Invoice current = getById(rawInvoiceId);
-        if (current.status() != InvoiceStatus.OPEN) {
-            throw BillingException.unprocessable("INVOICE_NOT_OPEN", current.status().name());
-        }
+        String id = InputValidator.requireKey(rawInvoiceId, "invoiceId");
+        Invoice current = invoices.findByIdForUpdate(id).orElseThrow(() -> BillingException.notFound(id));
+        InvoicePaymentGuard.ensureOpenAndIdle(current, payments);
         return current;
+    }
+
+    private void updateInvoiceStatusOrConflict(String invoiceId, InvoiceStatus status, Instant paidAt) {
+        if (!invoices.updateStatusIfOpen(invoiceId, status, paidAt)) {
+            throw BillingException.conflict("CONCURRENT_MODIFICATION", invoiceId);
+        }
     }
 }
